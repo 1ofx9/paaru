@@ -151,7 +151,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
               opacity: coords ? 1 : 0,
               zIndex: 9999,
             }}
-            className={`pointer-events-none select-none px-2.5 py-1.5 rounded-lg text-[11.5px] font-sans font-medium tracking-normal text-zinc-100 bg-[#0c0c0e]/95 dark:bg-[#121216]/95 backdrop-blur-md border border-white/12 dark:border-white/15 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.5)] flex items-center gap-1.5 max-w-[340px] ${className}`}
+            className={`pointer-events-none select-none px-2.5 py-1.5 rounded-lg text-[11.5px] font-sans font-medium tracking-normal text-zinc-100 bg-[#121216]/95 backdrop-blur-md border border-white/15 shadow-[0_8px_24px_-4px_rgba(0,0,0,0.5)] flex items-center gap-1.5 max-w-[340px] ${className}`}
           >
             <span className="truncate">{content}</span>
             {kbd && (

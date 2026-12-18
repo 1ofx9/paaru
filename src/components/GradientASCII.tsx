@@ -1,12 +1,10 @@
-'use client';
-
 import { useEffect, useRef, type CSSProperties, type HTMLAttributes } from 'react';
 
-export type GradientASCIIShape = 'horizon' | 'pinch' | 'rise' | 'eclipse';
+type GradientASCIIShape = 'horizon' | 'pinch' | 'rise' | 'eclipse';
 
-export type GradientASCIIClickEffect = 'wave' | 'burst' | 'none';
+type GradientASCIIClickEffect = 'wave' | 'burst' | 'none';
 
-export interface GradientASCIIProps extends Omit<HTMLAttributes<HTMLDivElement>, 'style'> {
+interface GradientASCIIProps extends Omit<HTMLAttributes<HTMLDivElement>, 'style'> {
   colors?: string[];
   shape?: GradientASCIIShape;
   characters?: string;
@@ -28,7 +26,6 @@ export interface GradientASCIIProps extends Omit<HTMLAttributes<HTMLDivElement>,
   clickEffect?: GradientASCIIClickEffect;
   intro?: boolean;
   paused?: boolean;
-  lightMode?: boolean;
   fontFamily?: string;
   dpr?: number;
   style?: CSSProperties;
@@ -56,7 +53,6 @@ type Settings = {
   clickEffect: number;
   intro: boolean;
   paused: boolean;
-  lightMode: boolean;
   fontFamily: string;
   dpr?: number;
 };
@@ -88,7 +84,7 @@ const ATLAS_COLUMNS = 16;
 const FONT_SCALE = 0.78;
 const DEFAULT_COLORS = ['#1e3fd8', '#f6f8ff', '#a5d8ff', '#38bdf8'];
 const DEFAULT_CHARACTERS = ' =+xX0S8#@';
-const DEFAULT_FONT = '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const DEFAULT_FONT = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const SHAPES: Record<string, number> = { horizon: 0, pinch: 1, rise: 2, eclipse: 3 };
 const CLICK_EFFECTS: Record<string, number> = { none: 0, wave: 1, burst: 2 };
 
@@ -290,7 +286,6 @@ uniform float uFlicker;
 uniform float uDepth;
 uniform float uGlyphTime;
 uniform float uSeedValue;
-uniform float uLight;
 ${COMMON}
 float sampleGlyph(float index, vec2 local, vec2 coord, float soft) {
   float column = mod(index, uAtlasGrid.x);
@@ -326,12 +321,8 @@ vec4 glyphAt(vec2 px) {
   float focus = step(hash12(cell * 0.71 + 9.2 + uSeedValue), uDepth);
   float coverage = sampleGlyph(index, local, coord, focus * 1.2);
   float alpha = uOpacity * present * cutoff * coverage * mix(1.0, 0.35 + 0.65 * level, 0.55) * (1.0 - focus * 0.5);
-  if (uLight < 0.5) {
-    vec3 toneColor = mix(vec3(0.18, 0.18, 0.22), vec3(0.86, 0.88, 0.92), value);
-    return vec4(toneColor * alpha, 0.7 * field.a * alpha);
-  }
-  vec3 ink = mix(vec3(0.68, 0.68, 0.72), vec3(0.04, 0.04, 0.05), value);
-  return vec4(ink * alpha, alpha);
+  vec3 toneColor = mix(vec3(0.18, 0.18, 0.22), vec3(0.86, 0.88, 0.92), value);
+  return vec4(toneColor * alpha, 0.7 * field.a * alpha);
 }
 `;
 
@@ -376,17 +367,9 @@ void main() {
   vec4 base = texture(uField, vUv) * uGradient;
   vec4 glyph = glyphAt(gl_FragCoord.xy);
   vec4 halo = texture(uHalo, vUv) * uGlow;
-  vec4 color;
-  if (uLight < 0.5) {
-    vec4 subtleBackdrop = base * 0.7;
-    color = subtleBackdrop + glyph + halo * 0.85;
-  } else {
-    vec4 subtleBackdrop = vec4(vec3(0.76, 0.78, 0.82) * (base.a * 0.16), base.a * 0.16);
-    color = glyph + subtleBackdrop * (1.0 - glyph.a);
-    color += halo * 0.4 * (1.0 - color.a);
-  }
-  float grainScale = uLight > 0.5 ? 0.15 : 0.4;
-  float grain = (hash12(gl_FragCoord.xy + uFrame * vec2(17.0, 59.0)) + hash12(gl_FragCoord.xy * 1.31 + uFrame * 7.0) - 1.0) * (uGrain * grainScale);
+  vec4 subtleBackdrop = base * 0.7;
+  vec4 color = subtleBackdrop + glyph + halo * 0.85;
+  float grain = (hash12(gl_FragCoord.xy + uFrame * vec2(17.0, 59.0)) + hash12(gl_FragCoord.xy * 1.31 + uFrame * 7.0) - 1.0) * (uGrain * 0.4);
   float body = clamp(color.a, 0.0, 1.0);
   color.rgb += grain * (0.2 + body * 0.3) * 0.4;
   color.a = clamp(color.a, 0.0, 1.0);
@@ -541,7 +524,6 @@ const GradientASCII = ({
   clickEffect = 'wave',
   intro = false,
   paused = false,
-  lightMode = false,
   fontFamily = DEFAULT_FONT,
   dpr,
   className = '',
@@ -574,7 +556,6 @@ const GradientASCII = ({
     clickEffect: CLICK_EFFECTS[clickEffect] ?? 1,
     intro,
     paused,
-    lightMode,
     fontFamily: fontFamily || DEFAULT_FONT,
     dpr
   };
@@ -710,7 +691,6 @@ const GradientASCII = ({
       gl.uniform1f(u.uDepth, s.depthOfField);
       gl.uniform1f(u.uGlyphTime, glyphTime);
       gl.uniform1f(u.uSeedValue, s.variation);
-      gl.uniform1f(u.uLight, s.lightMode ? 1 : 0);
     };
 
     const draw = () => {
@@ -967,7 +947,9 @@ const GradientASCII = ({
 
   useEffect(() => {
     settingsRef.current = settings;
-    wakeRef.current?.();
+    if (!settings.paused) {
+      wakeRef.current?.();
+    }
   });
 
   return (

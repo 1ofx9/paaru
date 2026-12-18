@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { X, Check, Search, CornerDownLeft, Filter, Key } from 'lucide-react';
+import { X, Check, Key } from 'lucide-react';
 import { Tooltip } from './Tooltip';
 import type { SuiteMode } from '../types/media';
 
@@ -37,215 +37,212 @@ export const LegendModal: React.FC<LegendModalProps> = ({ isOpen, onClose, suite
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30 dark:bg-black/80 pointer-events-auto transition-all backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 pointer-events-auto transition-all backdrop-blur-xs">
       <div
         ref={modalRef}
-        className="w-full max-w-xl max-h-[88vh] bg-white dark:bg-[#0c0c0e] border border-zinc-200/90 dark:border-white/10 rounded-2xl shadow-2xl relative text-zinc-900 dark:text-zinc-100 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="legend-modal-title"
+        className="w-full max-w-lg max-h-[88dvh] bg-[#0c0c0e] border border-white/10 rounded-2xl shadow-2xl relative text-zinc-100 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
       >
-        <div className="flex items-center justify-between px-6 pt-5 pb-1">
-          <h3 className="font-heading text-base font-bold tracking-tight text-zinc-950 dark:text-white">
-            {suiteMode === 'movies' ? 'Movie Saga Guide' : suiteMode === 'shows' ? 'TV Universe Guide' : 'Timeline Guide'}
+        <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-white/6">
+          <h3
+            id="legend-modal-title"
+            className="font-heading text-lg font-bold tracking-tight text-white"
+          >
+            {suiteMode === 'movies'
+              ? 'Reading film maps'
+              : suiteMode === 'shows'
+              ? 'Reading series maps'
+              : 'Reading the map'}
           </h3>
           <Tooltip content="Close" kbd="Esc" side="left">
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200/60 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Close guide"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </Tooltip>
         </div>
 
-        <div className="overflow-y-auto px-6 pb-6 pt-1 space-y-5 text-xs">
+        <div className="overflow-y-auto px-6 py-5 space-y-6 text-xs font-sans">
           {suiteMode === 'anime' ? (
-            <div className="space-y-2.5">
-              <span className="text-[11px] text-zinc-500 uppercase tracking-widest font-mono font-semibold block">
-                Watch Status
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono">
-                <div className="px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5 flex items-center gap-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#8b5cf6] dark:bg-[#c4b5fd] shrink-0" />
-                  <div className="min-w-0">
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">Next Up</span>
-                    <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans block mt-0.5">Prerequisites met — start here</span>
-                  </div>
+            <section className="space-y-2.5">
+              <h4 className="font-heading text-[13px] font-semibold text-zinc-100">
+                Watch status
+              </h4>
+              <div className="divide-y divide-white/6 border border-white/8 rounded-xl overflow-hidden">
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2.5 font-medium text-zinc-100">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#c4b5fd] shrink-0" />
+                    Next Up
+                  </span>
+                  <span className="text-zinc-400 text-right">Ready to watch next</span>
                 </div>
 
-                <div className="px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5 flex items-center gap-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] dark:bg-[#fde68a] shrink-0" />
-                  <div className="min-w-0">
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">Watching</span>
-                    <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans block mt-0.5">In progress on your list</span>
-                  </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2.5 font-medium text-zinc-100">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#fde68a] shrink-0" />
+                    Watching
+                  </span>
+                  <span className="text-zinc-400 text-right">In progress on AniList</span>
                 </div>
 
-                <div className="px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5 flex items-center gap-3">
-                  <Check className="w-3.5 h-3.5 text-[#059669] dark:text-[#a7f3d0] shrink-0 stroke-[2.5]" />
-                  <div className="min-w-0">
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">Completed</span>
-                    <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans block mt-0.5">Watched (softened opacity)</span>
-                  </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2.5 font-medium text-zinc-100">
+                    <Check className="w-3.5 h-3.5 text-[#a7f3d0] shrink-0 stroke-[2.5]" />
+                    Completed
+                  </span>
+                  <span className="text-zinc-400 text-right">Finished</span>
                 </div>
 
-                <div className="px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5 flex items-center gap-3">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#0284c7] dark:bg-[#bae6fd] shrink-0" />
-                  <div className="min-w-0">
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">Planning</span>
-                    <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans block mt-0.5">Saved to your plan-to-watch</span>
-                  </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2.5 font-medium text-zinc-100">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#bae6fd] shrink-0" />
+                    Planning
+                  </span>
+                  <span className="text-zinc-400 text-right">Saved to plan-to-watch</span>
                 </div>
 
-                <div className="px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5 flex items-center gap-3 sm:col-span-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-zinc-400 dark:bg-zinc-600 shrink-0" />
-                  <div className="min-w-0">
-                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">Unwatched</span>
-                    <span className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans block mt-0.5">Not yet started or not in your profile</span>
-                  </div>
+                <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2.5 font-medium text-zinc-100">
+                    <span className="w-2.5 h-2.5 rounded-full bg-zinc-600 shrink-0" />
+                    Unwatched
+                  </span>
+                  <span className="text-zinc-400 text-right">Not started yet</span>
                 </div>
               </div>
-            </div>
+            </section>
           ) : (
-            <div className="space-y-2.5">
-              <span className="text-[11px] text-zinc-500 uppercase tracking-widest font-mono font-semibold block">
-                {suiteMode === 'movies' ? 'Movie Sagas' : 'TV Universes'}
-              </span>
-              <div className="p-3.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5 space-y-2">
-                <p className="text-zinc-700 dark:text-zinc-300 font-sans text-xs leading-relaxed">
+            <section className="space-y-2.5">
+              <h4 className="font-heading text-[13px] font-semibold text-zinc-100">
+                Data source
+              </h4>
+              <div className="p-3.5 rounded-xl border border-white/8 space-y-2">
+                <p className="text-zinc-300 leading-relaxed">
                   {suiteMode === 'movies'
-                    ? 'Paaru discovers film sagas and collections (e.g. John Wick, Dune, Harry Potter) powered by TMDB, connecting sequels in chronological or release order.'
-                    : 'Paaru visualizes connected television series, spin-offs, and multi-season broadcast universes powered by TMDB.'}
+                    ? 'Film collections, prequels, and crossover entries are pulled directly from TMDB.'
+                    : 'Series seasons, specials, and spin-off shows are pulled directly from TMDB.'}
                 </p>
-                <div className="pt-2 border-t border-zinc-200/60 dark:border-white/5 flex items-center gap-2 text-[11px] text-zinc-500 font-mono">
+                <div className="pt-2 border-t border-white/6 flex items-center gap-2 text-[11.5px] text-zinc-400">
                   <Key className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>Configure your free TMDB API key via the Key button in the search bar.</span>
+                  <span>Use the Key button in the search bar to add your own free TMDB key.</span>
                 </div>
               </div>
-            </div>
+            </section>
           )}
 
-          <div className="space-y-2.5 pt-3.5 border-t border-zinc-200/80 dark:border-white/10">
-            <span className="text-[11px] text-zinc-500 uppercase tracking-widest font-mono font-semibold block">
-              Timeline Connections
-            </span>
-            <div className="space-y-2 text-xs font-mono">
-              <div className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5">
-                <span className="w-7 h-0.5 bg-[#8b5cf6] dark:bg-[#c4b5fd] rounded-full shrink-0" />
-                <div>
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">
-                    {suiteMode === 'movies' ? 'Direct Sequel • Main Saga' : suiteMode === 'shows' ? 'Sequential Release' : 'Canonical Sequel • Prequel'}
+          <section className="space-y-2.5">
+            <h4 className="font-heading text-[13px] font-semibold text-zinc-100">
+              Connections
+            </h4>
+            <div className="divide-y divide-white/6 border border-white/8 rounded-xl overflow-hidden">
+              <div className="px-3.5 py-2.5 flex items-center gap-3.5">
+                <span className="w-7 h-0.5 bg-[#c4b5fd] rounded-full shrink-0" />
+                <div className="flex-1 flex items-baseline justify-between gap-3">
+                  <span className="font-medium text-zinc-100">
+                    {suiteMode === 'shows' ? 'Season / Sequel' : 'Sequel / Prequel'}
                   </span>
-                  <span className="text-zinc-600 dark:text-zinc-400 text-[11px] font-sans block mt-0.5">
-                    {suiteMode === 'movies' ? 'Direct installment sequence in the collection' : 'Direct chronological line (main story timeline)'}
+                  <span className="text-zinc-400 text-right">Main story order</span>
+                </div>
+              </div>
+
+              <div className="px-3.5 py-2.5 flex items-center gap-3.5">
+                <span className="w-7 border-t border-dashed border-[#a7f3d0] shrink-0" />
+                <div className="flex-1 flex items-baseline justify-between gap-3">
+                  <span className="font-medium text-zinc-100">Side Story / Spin-off</span>
+                  <span className="text-zinc-400 text-right">
+                    {suiteMode === 'shows' ? 'Specials and spin-offs' : 'Extras, OVAs, and spin-offs'}
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5">
-                <span className="w-7 border-t border-dashed border-[#059669] dark:border-[#a7f3d0] shrink-0" />
-                <div>
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">Side Story • Spin-off</span>
-                  <span className="text-zinc-600 dark:text-zinc-400 text-[11px] font-sans block mt-0.5">
-                    {suiteMode === 'shows' ? 'Connected series, spin-offs, or shared universe programs' : 'Parallel stories, spin-offs, or prequels'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5">
-                <span className="w-7 h-0.5 bg-[#ea580c] dark:bg-[#fed7aa] rounded-full shrink-0" />
-                <div>
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">Alternative Setting</span>
-                  <span className="text-zinc-600 dark:text-zinc-400 text-[11px] font-sans block mt-0.5">Alternate continuities, reboots, or alternate routes</span>
+              <div className="px-3.5 py-2.5 flex items-center gap-3.5">
+                <span className="w-7 h-0.5 bg-[#fed7aa] rounded-full shrink-0" />
+                <div className="flex-1 flex items-baseline justify-between gap-3">
+                  <span className="font-medium text-zinc-100">Alternative</span>
+                  <span className="text-zinc-400 text-right">Reboots or alternate versions</span>
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="space-y-2.5 pt-3.5 border-t border-zinc-200/80 dark:border-white/10">
-            <span className="text-[11px] text-zinc-500 uppercase tracking-widest font-mono font-semibold block">
-              Search Shortcuts
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-              <div className="p-3 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5">
-                <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100 mb-1">
-                  <Search className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100" />
-                  <span>
-                    {suiteMode === 'movies'
-                      ? 'Movie & Saga Search'
-                      : suiteMode === 'shows'
-                      ? 'Show & Series Search'
-                      : 'Links & IDs'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans leading-relaxed">
-                  {suiteMode === 'movies'
-                    ? 'Search by movie title or saga (e.g. John Wick, Dune, Harry Potter, Batman) to discover entire film collections.'
-                    : suiteMode === 'shows'
-                    ? 'Search by series title (e.g. Breaking Bad, Game of Thrones, The Bear) to explore connected television universes.'
-                    : <>Paste an AniList or MAL link, or type an ID like <code className="px-1 py-0.2 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">113415</code> to open it directly.</>}
-                </p>
-              </div>
+          <section className="space-y-2.5">
+            <h4 className="font-heading text-[13px] font-semibold text-zinc-100">
+              Search tips
+            </h4>
+            <ul className="space-y-2 text-zinc-400 leading-relaxed">
+              <li>
+                <span className="font-medium text-zinc-200">Links & IDs: </span>
+                {suiteMode === 'movies'
+                  ? <>Paste a TMDB movie link or ID like <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">438631</code>.</>
+                  : suiteMode === 'shows'
+                  ? <>Paste a TMDB TV link or ID like <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">1396</code>.</>
+                  : <>Paste an AniList or MAL link, or type an ID like <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">113415</code>.</>}
+              </li>
+              <li>
+                <span className="font-medium text-zinc-200">Jump in graph: </span>
+                Search while a map is open to center straight onto a specific entry.
+              </li>
+              <li>
+                <span className="font-medium text-zinc-200">Inline filters: </span>
+                {suiteMode === 'movies' ? (
+                  <>Add a release year like <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">Dune 2021</code>.</>
+                ) : suiteMode === 'shows' ? (
+                  <>Add a premiere year like <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">Fargo 2014</code>.</>
+                ) : (
+                  <>Add a format or year like <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">fate movie</code>, <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">bleach 2022</code>, or <code className="px-1 py-0.5 bg-white/8 rounded font-mono text-[10.5px]">type:ova</code>.</>
+                )}
+              </li>
+            </ul>
+          </section>
 
-              <div className="p-3 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5">
-                <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100 mb-1">
-                  <CornerDownLeft className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100" />
-                  <span>In-Graph Jump</span>
-                </div>
-                <p className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans leading-relaxed">
-                  Type while viewing a timeline to center and highlight that specific installment on the canvas.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/80 dark:border-white/5 sm:col-span-2">
-                <div className="flex items-center gap-1.5 font-semibold text-zinc-900 dark:text-zinc-100 mb-1">
-                  <Filter className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300" />
-                  <span>Search Filters</span>
-                </div>
-                <p className="text-[11px] text-zinc-600 dark:text-zinc-400 font-sans leading-relaxed">
-                  {suiteMode === 'movies' ? (
-                    <>Search with release year to narrow down specific titles (e.g. <code className="px-1 py-0.5 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">Dune 2021</code>, <code className="px-1 py-0.5 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">Avatar 2009</code>).</>
-                  ) : suiteMode === 'shows' ? (
-                    <>Search with broadcast premiere year to target specific series (e.g. <code className="px-1 py-0.5 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">Fargo 2014</code>, <code className="px-1 py-0.5 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">Doctor Who 2005</code>).</>
-                  ) : (
-                    <>Filter by format (TV, Movie, OVA, ONA, Special) or release year right in the search bar. Try queries like <code className="px-1 py-0.5 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">fate movie</code>, <code className="px-1 py-0.5 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">bleach 2022</code>, or <code className="px-1 py-0.5 bg-zinc-200/80 dark:bg-white/10 rounded font-mono text-[10px]">type:ova</code>.</>
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 pt-3.5 border-t border-zinc-200/80 dark:border-white/10">
-            <span className="text-[11px] text-zinc-500 uppercase tracking-widest font-mono font-semibold block">
-              Keyboard Navigation
-            </span>
-            <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-              <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/60 dark:border-white/5">
-                <span className="text-zinc-600 dark:text-zinc-400 font-sans">Search</span>
-                <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded text-[10px]">⌘K</kbd>
-                  <span className="text-zinc-400">or</span>
-                  <kbd className="px-1.5 py-0.5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded text-[10px]">/</kbd>
+          <section className="space-y-2.5">
+            <h4 className="font-heading text-[13px] font-semibold text-zinc-100">
+              Shortcuts
+            </h4>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-white/8">
+                <span className="text-zinc-400">Search</span>
+                <span className="flex items-center gap-1 font-mono text-[10px]">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded">⌘K</kbd>
+                  <span className="text-zinc-400 font-sans">/</span>
+                  <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded">/</kbd>
                 </span>
               </div>
 
-              <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/60 dark:border-white/5">
-                <span className="text-zinc-600 dark:text-zinc-400 font-sans">Navigate</span>
-                <span className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded text-[10px]">↑</kbd>
-                  <kbd className="px-1.5 py-0.5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded text-[10px]">↓</kbd>
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-white/8">
+                <span className="text-zinc-400">Move</span>
+                <span className="flex items-center gap-1 font-mono text-[10px]">
+                  <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded">↑</kbd>
+                  <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded">↓</kbd>
                 </span>
               </div>
 
-              <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/60 dark:border-white/5">
-                <span className="text-zinc-600 dark:text-zinc-400 font-sans">Select</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded text-[10px]">Enter ↵</kbd>
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-white/8">
+                <span className="text-zinc-400">Open</span>
+                <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded font-mono text-[10px]">Enter</kbd>
               </div>
 
-              <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-50/90 dark:bg-white/3 border border-zinc-200/60 dark:border-white/5">
-                <span className="text-zinc-600 dark:text-zinc-400 font-sans">Dismiss</span>
-                <kbd className="px-1.5 py-0.5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded text-[10px]">Esc</kbd>
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-white/8">
+                <span className="text-zinc-400">Close / Back</span>
+                <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded font-mono text-[10px]">Esc</kbd>
+              </div>
+
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-white/8">
+                <span className="text-zinc-400">Cards / Posters</span>
+                <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded font-mono text-[10px]">V</kbd>
+              </div>
+
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-white/8">
+                <span className="text-zinc-400">Fit graph</span>
+                <kbd className="px-1.5 py-0.5 bg-zinc-900 border border-zinc-800 rounded font-mono text-[10px]">F</kbd>
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>
