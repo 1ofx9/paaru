@@ -14,6 +14,7 @@ export type RelationType =
 export type WatchStatus = 
   | 'COMPLETED' 
   | 'CURRENT' 
+  | 'REPEATING'
   | 'PLANNING' 
   | 'DROPPED' 
   | 'PAUSED' 
@@ -69,8 +70,15 @@ export interface AniListRelationEdge {
   node: AniListRelationNode;
 }
 
+export interface AniListFuzzyDate {
+  year?: number | null;
+  month?: number | null;
+  day?: number | null;
+}
+
 export interface AniListMedia {
   id: number;
+  nodeKey?: string;
   idMal?: number | null;
   siteUrl?: string;
   title: AniListMediaTitle;
@@ -80,6 +88,7 @@ export interface AniListMedia {
   status?: string;
   seasonYear?: number | null;
   season?: string | null;
+  startDate?: AniListFuzzyDate | null;
   averageScore?: number | null;
   meanScore?: number | null;
   popularity?: number | null;

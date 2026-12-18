@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { AniListUser, UserMediaListEntry } from '../types/anime';
 import { fetchUserWatchList } from '../api/anilist';
 
@@ -6,7 +6,11 @@ const LOCAL_STORAGE_USER_KEY = 'paaru_anilist_user';
 
 export function useAniListUser() {
   const [userName, setUserNameState] = useState<string>(() => {
-    return localStorage.getItem(LOCAL_STORAGE_USER_KEY) || '';
+    try {
+      return localStorage.getItem(LOCAL_STORAGE_USER_KEY) || '';
+    } catch {
+      return '';
+    }
   });
 
   const [user, setUser] = useState<AniListUser | null>(null);
@@ -14,51 +18,78 @@ export function useAniListUser() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-
+  const abortRef = useRef<AbortController | null>(null);
 
   const syncUser = useCallback(async (name: string, force = false): Promise<boolean> => {
-    if (!name || name.trim().length === 0) {
+    const cleanName = name.trim();
+    if (!cleanName) {
       setUser(null);
       setUserEntries(null);
       setError(null);
       return false;
     }
 
+    if (abortRef.current) {
+      abortRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setIsLoading(true);
     setError(null);
 
     try {
-      const res = await fetchUserWatchList(name.trim(), force);
+      const res = await fetchUserWatchList(cleanName, force, controller.signal);
+      if (controller.signal.aborted) return false;
       setUser(res.user);
       setUserEntries(res.entries);
-      localStorage.setItem(LOCAL_STORAGE_USER_KEY, name.trim());
+      try {
+        localStorage.setItem(LOCAL_STORAGE_USER_KEY, cleanName);
+      } catch {
+        // Ignore storage errors
+      }
       setError(null);
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errObj = err as { name?: string; message?: string };
+      if (errObj?.name === 'AbortError' || controller.signal.aborted) return false;
+
       console.error('Failed to sync AniList user:', err);
-      const rawMsg = (err?.message || '').toLowerCase();
-      let friendlyMsg = err?.message || 'Failed to fetch AniList user';
+      const rawMsg = (errObj?.message || '').toLowerCase();
+      let friendlyMsg = errObj?.message || 'Failed to fetch AniList user';
 
       if (rawMsg.includes('private') || rawMsg.includes('permission')) {
-        friendlyMsg = 'This AniList list is private. Set your Anime List to Public in AniList Settings → Account to sync.';
+        friendlyMsg =
+          'This AniList list is private. Set your Anime List to Public in AniList Settings → Account to sync.';
       } else if (rawMsg.includes('not found') || rawMsg.includes('404')) {
-        friendlyMsg = `No AniList account found with username "${name.trim()}". Please check the spelling.`;
+        friendlyMsg = `No AniList account found with username "${cleanName}". Please check the spelling.`;
       }
 
       setError(friendlyMsg);
       return false;
     } finally {
-      setIsLoading(false);
+      if (abortRef.current === controller) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   const setUserName = useCallback(
     async (name: string): Promise<boolean> => {
-      setUserNameState(name);
-      if (name.trim()) {
-        return await syncUser(name.trim(), false);
+      const cleanName = name.trim();
+      setUserNameState(cleanName);
+      if (cleanName) {
+        return await syncUser(cleanName, false);
       } else {
-        localStorage.removeItem(LOCAL_STORAGE_USER_KEY);
+        if (abortRef.current) {
+          abortRef.current.abort();
+          abortRef.current = null;
+        }
+        try {
+          localStorage.removeItem(LOCAL_STORAGE_USER_KEY);
+        } catch {
+          // Ignore storage errors
+        }
         setUser(null);
         setUserEntries(null);
         setError(null);
@@ -79,7 +110,15 @@ export function useAniListUser() {
   }, [userName, syncUser]);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(LOCAL_STORAGE_USER_KEY);
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_USER_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     setUserNameState('');
     setUser(null);
     setUserEntries(null);
@@ -88,9 +127,14 @@ export function useAniListUser() {
 
   useEffect(() => {
     if (userName) {
-      syncUser(userName, false);
+      void syncUser(userName, false);
     }
-  }, [userName, syncUser]);
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     userName,

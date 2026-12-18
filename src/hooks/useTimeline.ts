@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { crawlTimeline } from '../api/crawler';
+import { crawlTimeline, makeAniListNodeKey } from '../api/crawler';
 import type { RawEdge } from '../api/crawler';
-import { crawlTMDBMovieCollection, crawlTMDBTVUniverse } from '../api/tmdbCrawler';
+import {
+  crawlTMDBMovieCollection,
+  crawlTMDBTVUniverse,
+  makeTMDBMovieKey,
+  makeTMDBTVKey,
+} from '../api/tmdbCrawler';
 import { resolveWatchOrder } from '../utils/watchOrder';
-import { buildDagreLayout } from '../utils/layout';
+import { buildDagreLayout, filterTimelineGraph } from '../utils/layout';
 import type {
   AniListMedia,
   AnimeNodeData,
@@ -15,17 +20,24 @@ import type {
 import type { SuiteMode } from '../types/media';
 import type { Edge, Node } from '@xyflow/react';
 
+function resolveRootNodeKey(id: number | null, mode: SuiteMode): string | null {
+  if (!id) return null;
+  if (mode === 'movies') return makeTMDBMovieKey(id);
+  if (mode === 'shows') return makeTMDBTVKey(id);
+  return makeAniListNodeKey(id);
+}
+
 export function useTimeline(
   userEntries: Map<number, UserMediaListEntry> | null,
   filters: GraphFilterOptions,
   viewMode: ViewMode = 'detailed',
-  theme: 'dark' | 'light' = 'dark',
   suiteMode: SuiteMode = 'anime'
 ) {
   const [rootMediaId, setRootMediaId] = useState<number | null>(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const idParam = urlParams.get('id');
-    return idParam ? parseInt(idParam, 10) : null;
+    const parsed = idParam ? Number.parseInt(idParam, 10) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   });
 
   const [isLoading, setIsLoading] = useState(false);
@@ -37,10 +49,13 @@ export function useTimeline(
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [mediaMap, setMediaMap] = useState<Map<number, AniListMedia>>(new Map());
+  const [mediaMap, setMediaMap] = useState<Map<string, AniListMedia>>(new Map());
   const [rawEdges, setRawEdges] = useState<RawEdge[]>([]);
-  const [selectedMediaId, setSelectedMediaId] = useState<number | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [activeTimelineMode, setActiveTimelineMode] = useState<SuiteMode>(suiteMode);
+  const [rootNodeKey, setRootNodeKey] = useState<string | null>(() =>
+    resolveRootNodeKey(rootMediaId, suiteMode)
+  );
   const activeCrawlIdRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -62,13 +77,10 @@ export function useTimeline(
     setError(null);
     setProgress({ loaded: 1, total: 1, currentTitle: 'Connecting...' });
     setRootMediaId(id);
+    setRootNodeKey(resolveRootNodeKey(id, currentMode));
+    setSelectedNodeId(null);
     setMediaMap(new Map());
     setRawEdges([]);
-
-    const url = new URL(window.location.href);
-    url.searchParams.set('id', id.toString());
-    url.searchParams.set('mode', currentMode);
-    window.history.replaceState({}, '', url.toString());
 
     try {
       if (currentMode === 'movies') {
@@ -85,6 +97,7 @@ export function useTimeline(
           controller.signal
         );
         if (activeCrawlIdRef.current !== crawlId || controller.signal.aborted) return;
+        setRootNodeKey(result.rootNodeKey);
         setMediaMap(result.mediaMap);
         setRawEdges(result.rawEdges);
       } else if (currentMode === 'shows') {
@@ -101,6 +114,7 @@ export function useTimeline(
           controller.signal
         );
         if (activeCrawlIdRef.current !== crawlId || controller.signal.aborted) return;
+        setRootNodeKey(result.rootNodeKey);
         setMediaMap(result.mediaMap);
         setRawEdges(result.rawEdges);
       } else {
@@ -119,14 +133,16 @@ export function useTimeline(
           controller.signal
         );
         if (activeCrawlIdRef.current !== crawlId || controller.signal.aborted) return;
+        setRootNodeKey(result.rootNodeKey);
         setMediaMap(result.mediaMap);
         setRawEdges(result.rawEdges);
       }
-    } catch (err: any) {
-      if (err?.name === 'AbortError' || controller.signal.aborted) return;
+    } catch (err: unknown) {
+      const errObj = err as { name?: string; message?: string };
+      if (errObj?.name === 'AbortError' || controller.signal.aborted) return;
       if (activeCrawlIdRef.current === crawlId) {
         console.error('Failed to crawl timeline data:', err);
-        setError(err?.message || 'Failed to load timeline graph');
+        setError(errObj?.message || 'Failed to load timeline graph');
       }
     } finally {
       if (activeCrawlIdRef.current === crawlId && !controller.signal.aborted) {
@@ -145,13 +161,11 @@ export function useTimeline(
     setIsLoading(false);
     setProgress(null);
     setRootMediaId(null);
+    setRootNodeKey(null);
     setMediaMap(new Map());
     setRawEdges([]);
-    setSelectedMediaId(null);
+    setSelectedNodeId(null);
     setError(null);
-    const url = new URL(window.location.href);
-    url.searchParams.delete('id');
-    window.history.replaceState({}, '', url.toString());
   }, []);
 
   useEffect(() => {
@@ -170,35 +184,48 @@ export function useTimeline(
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const watchOrderData = useMemo(() => {
+  // Filter structural nodes/edges first so Next Up is never assigned to hidden nodes
+  const visibleBaseGraph = useMemo(() => {
     if (mediaMap.size === 0) {
+      return { mediaMap: new Map<string, AniListMedia>(), rawEdges: [] as RawEdge[] };
+    }
+    return filterTimelineGraph(mediaMap, rawEdges, filters, false);
+  }, [mediaMap, rawEdges, filters]);
+
+  const watchOrderData = useMemo(() => {
+    if (visibleBaseGraph.mediaMap.size === 0) {
       return {
-        enhancedMediaMap: new Map<number, AnimeNodeData>(),
-        nextUpIds: new Set<number>(),
+        enhancedMediaMap: new Map<string, AnimeNodeData>(),
+        nextUpIds: new Set<string>(),
         totalCompleted: 0,
         totalInTimeline: 0,
       };
     }
-    return resolveWatchOrder(mediaMap, rawEdges, userEntries, activeTimelineMode, rootMediaId);
-  }, [mediaMap, rawEdges, userEntries, activeTimelineMode, rootMediaId]);
+    return resolveWatchOrder(
+      visibleBaseGraph.mediaMap,
+      visibleBaseGraph.rawEdges,
+      userEntries,
+      activeTimelineMode,
+      rootNodeKey
+    );
+  }, [visibleBaseGraph, userEntries, activeTimelineMode, rootNodeKey]);
 
-  const layout = useMemo(() => {
+  const baseLayout = useMemo(() => {
     if (watchOrderData.enhancedMediaMap.size === 0) {
       return { nodes: [] as Node<AnimeNodeData>[], edges: [] as Edge[] };
     }
     return buildDagreLayout(
       watchOrderData.enhancedMediaMap,
-      rawEdges,
+      visibleBaseGraph.rawEdges,
       filters,
       viewMode,
-      theme,
       activeTimelineMode,
-      rootMediaId
+      rootNodeKey
     );
-  }, [watchOrderData.enhancedMediaMap, rawEdges, filters, viewMode, theme, activeTimelineMode, rootMediaId]);
+  }, [watchOrderData.enhancedMediaMap, visibleBaseGraph.rawEdges, filters, viewMode, activeTimelineMode, rootNodeKey]);
 
   const timelineStats = useMemo<TimelineStats | null>(() => {
-    if (mediaMap.size === 0) return null;
+    if (watchOrderData.enhancedMediaMap.size === 0) return null;
     let totalEntries = 0;
     let completedEntries = 0;
     let totalEpisodes = 0;
@@ -215,7 +242,7 @@ export function useTimeline(
       if (media.watchStatus === 'COMPLETED') {
         completedEntries++;
         watchedEpisodes += eps;
-      } else if (media.watchStatus === 'CURRENT') {
+      } else if (media.watchStatus === 'CURRENT' || media.watchStatus === 'REPEATING') {
         const prog = Math.min(media.userProgress || 0, eps);
         watchedEpisodes += prog;
         const remainingInMedia = Math.max(0, eps - prog);
@@ -238,25 +265,26 @@ export function useTimeline(
       remainingHours,
       percentComplete,
     };
-  }, [mediaMap.size, watchOrderData.enhancedMediaMap]);
+  }, [watchOrderData.enhancedMediaMap]);
 
   const selectedMedia = useMemo(() => {
-    if (!selectedMediaId) return null;
-    return watchOrderData.enhancedMediaMap.get(selectedMediaId) || null;
-  }, [selectedMediaId, watchOrderData.enhancedMediaMap]);
+    if (!selectedNodeId) return null;
+    return watchOrderData.enhancedMediaMap.get(selectedNodeId) || null;
+  }, [selectedNodeId, watchOrderData.enhancedMediaMap]);
 
   return {
     rootMediaId,
+    rootNodeKey,
     isLoading,
     progress,
     error,
-    nodes: layout.nodes,
-    edges: layout.edges,
+    nodes: baseLayout.nodes,
+    edges: baseLayout.edges,
     timelineStats,
-    selectedMediaId,
+    selectedNodeId,
     selectedMedia,
     loadTimeline,
     clearTimeline,
-    setSelectedMediaId,
+    setSelectedNodeId,
   };
 }
