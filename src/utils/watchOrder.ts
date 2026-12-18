@@ -3,28 +3,34 @@ import type { RawEdge } from '../api/crawler';
 import type { SuiteMode } from '../types/media';
 
 export interface WatchOrderResolution {
-  enhancedMediaMap: Map<number, AnimeNodeData>;
-  nextUpIds: Set<number>;
+  enhancedMediaMap: Map<string, AnimeNodeData>;
+  nextUpIds: Set<string>;
   totalCompleted: number;
   totalInTimeline: number;
 }
 
+function isCanonRelation(type: string): boolean {
+  return type === 'SEQUEL' || type === 'PREQUEL';
+}
+
 export function resolveWatchOrder(
-  mediaMap: Map<number, AniListMedia>,
+  mediaMap: Map<string, AniListMedia>,
   rawEdges: RawEdge[],
   userEntries: Map<number, UserMediaListEntry> | null,
   suiteMode: SuiteMode = 'anime',
-  rootMediaId?: number | null
+  rootNodeKey?: string | null
 ): WatchOrderResolution {
-  const enhancedMap = new Map<number, AnimeNodeData>();
+  const enhancedMap = new Map<string, AnimeNodeData>();
 
   let totalCompleted = 0;
   const totalInTimeline = mediaMap.size;
 
-  const prereqMap = new Map<number, Array<{ source: number; type: string }>>();
-  const outgoingMap = new Map<number, Array<{ target: number; type: string }>>();
+  const prereqMap = new Map<string, Array<{ source: string; type: string }>>();
+  const outgoingMap = new Map<string, Array<{ target: string; type: string }>>();
 
   for (const edge of rawEdges) {
+    if (!mediaMap.has(edge.source) || !mediaMap.has(edge.target)) continue;
+
     if (!prereqMap.has(edge.target)) {
       prereqMap.set(edge.target, []);
     }
@@ -36,13 +42,13 @@ export function resolveWatchOrder(
     outgoingMap.get(edge.source)!.push({ target: edge.target, type: edge.type });
   }
 
-  mediaMap.forEach((media, id) => {
+  mediaMap.forEach((media, key) => {
     let watchStatus: WatchStatus = 'UNWATCHED';
     let userProgress: number | undefined;
     let userScore: number | undefined;
 
-    if (suiteMode === 'anime' && userEntries && userEntries.has(id)) {
-      const entry = userEntries.get(id)!;
+    if (suiteMode === 'anime' && userEntries && userEntries.has(media.id)) {
+      const entry = userEntries.get(media.id)!;
       watchStatus = entry.status as WatchStatus;
       userProgress = entry.progress;
       userScore = entry.score;
@@ -52,8 +58,9 @@ export function resolveWatchOrder(
       totalCompleted++;
     }
 
-    enhancedMap.set(id, {
+    enhancedMap.set(key, {
       ...media,
+      nodeKey: key,
       suiteMode,
       watchStatus,
       userProgress,
@@ -62,24 +69,33 @@ export function resolveWatchOrder(
     });
   });
 
-  const nextUpIds = new Set<number>();
+  const nextUpIds = new Set<string>();
+
+  if (suiteMode !== 'anime' || !userEntries) {
+    return {
+      enhancedMediaMap: enhancedMap,
+      nextUpIds,
+      totalCompleted,
+      totalInTimeline,
+    };
+  }
 
   if (totalCompleted === 0) {
-    let startingId: number | null = null;
+    let startingKey: string | null = null;
 
-    // If a searched root exists in the timeline, trace back to its earliest true TV/Movie prequel
-    if (rootMediaId && mediaMap.has(rootMediaId)) {
-      let curr = rootMediaId;
-      const visitedBack = new Set<number>([curr]);
+    if (rootNodeKey && mediaMap.has(rootNodeKey)) {
+      let curr = rootNodeKey;
+      const visitedBack = new Set<string>([curr]);
       while (true) {
         const currMedia = mediaMap.get(curr);
-        const currYear = currMedia?.seasonYear || (currMedia as any)?.startDate?.year || 9999;
-        const inSequels = (prereqMap.get(curr) || []).filter(
-          (p) => p.type === 'SEQUEL' && !visitedBack.has(p.source)
+        const currYear = currMedia?.seasonYear || currMedia?.startDate?.year || 9999;
+        const inCanon = (prereqMap.get(curr) || []).filter(
+          (p) => isCanonRelation(p.type) && !visitedBack.has(p.source)
         );
-        const earlierPred = inSequels.find((p) => {
+        const earlierPred = inCanon.find((p) => {
+          if (p.type === 'PREQUEL') return true;
           const pMedia = mediaMap.get(p.source);
-          const pYear = pMedia?.seasonYear || (pMedia as any)?.startDate?.year || 9999;
+          const pYear = pMedia?.seasonYear || pMedia?.startDate?.year || 9999;
           return pYear <= currYear && (pMedia?.format === 'TV' || pMedia?.format === 'MOVIE');
         });
         if (earlierPred) {
@@ -89,25 +105,25 @@ export function resolveWatchOrder(
           break;
         }
       }
-      startingId = curr;
+      startingKey = curr;
     }
 
-    if (!startingId) {
-      const incomingSequelCounts = new Map<number, number>();
-      mediaMap.forEach((_, id) => incomingSequelCounts.set(id, 0));
+    if (!startingKey) {
+      const incomingCanonCounts = new Map<string, number>();
+      mediaMap.forEach((_, key) => incomingCanonCounts.set(key, 0));
 
       rawEdges.forEach((edge) => {
-        if (edge.type === 'SEQUEL') {
-          incomingSequelCounts.set(edge.target, (incomingSequelCounts.get(edge.target) || 0) + 1);
+        if (isCanonRelation(edge.type) && mediaMap.has(edge.source) && mediaMap.has(edge.target)) {
+          incomingCanonCounts.set(edge.target, (incomingCanonCounts.get(edge.target) || 0) + 1);
         }
       });
 
-      const candidates = Array.from(mediaMap.values()).filter(
-        (m) => (incomingSequelCounts.get(m.id) || 0) === 0
-      );
+      const candidates = Array.from(mediaMap.entries())
+        .filter(([key]) => (incomingCanonCounts.get(key) || 0) === 0)
+        .map(([key, media]) => ({ key, media }));
 
-      const tvCandidates = candidates.filter((m) => m.format === 'TV');
-      const movieCandidates = candidates.filter((m) => m.format === 'MOVIE');
+      const tvCandidates = candidates.filter((c) => c.media.format === 'TV');
+      const movieCandidates = candidates.filter((c) => c.media.format === 'MOVIE');
       const eligible =
         tvCandidates.length > 0
           ? tvCandidates
@@ -116,51 +132,61 @@ export function resolveWatchOrder(
           : candidates;
 
       eligible.sort((a, b) => {
-        const yA = a.seasonYear || (a as any).startDate?.year || 9999;
-        const yB = b.seasonYear || (b as any).startDate?.year || 9999;
+        const yA = a.media.seasonYear || a.media.startDate?.year || 9999;
+        const yB = b.media.seasonYear || b.media.startDate?.year || 9999;
         return yA - yB;
       });
 
       if (eligible.length > 0) {
-        startingId = eligible[0].id;
+        startingKey = eligible[0].key;
       }
     }
 
-    if (startingId !== null) {
-      nextUpIds.add(startingId);
-      const node = enhancedMap.get(startingId);
-      if (node && node.watchStatus !== 'CURRENT') {
+    if (startingKey !== null) {
+      nextUpIds.add(startingKey);
+      const node = enhancedMap.get(startingKey);
+      if (node && node.watchStatus !== 'CURRENT' && node.watchStatus !== 'REPEATING') {
         node.isNextUp = true;
       }
     }
   } else {
-    mediaMap.forEach((_, id) => {
-      const node = enhancedMap.get(id);
+    const canonNextUp = new Set<string>();
+    const sideNextUp = new Set<string>();
+
+    mediaMap.forEach((_, key) => {
+      const node = enhancedMap.get(key);
       if (node?.watchStatus === 'COMPLETED') {
-        const outgoing = outgoingMap.get(id) || [];
+        const outgoing = outgoingMap.get(key) || [];
         for (const out of outgoing) {
           const downstreamNode = enhancedMap.get(out.target);
           if (
             downstreamNode &&
             downstreamNode.watchStatus !== 'COMPLETED' &&
-            downstreamNode.watchStatus !== 'CURRENT'
+            downstreamNode.watchStatus !== 'CURRENT' &&
+            downstreamNode.watchStatus !== 'REPEATING'
           ) {
             const prereqs = prereqMap.get(out.target) || [];
-            const sequelPrereqs = prereqs.filter((p) => p.type === 'SEQUEL');
-            const allSequelsWatched = sequelPrereqs.every(
+            const canonPrereqs = prereqs.filter((p) => isCanonRelation(p.type));
+            const allCanonWatched = canonPrereqs.every(
               (p) => enhancedMap.get(p.source)?.watchStatus === 'COMPLETED'
             );
 
-            if (allSequelsWatched) {
-              nextUpIds.add(out.target);
+            if (allCanonWatched) {
+              if (isCanonRelation(out.type)) {
+                canonNextUp.add(out.target);
+              } else {
+                sideNextUp.add(out.target);
+              }
             }
           }
         }
       }
     });
 
-    nextUpIds.forEach((id) => {
-      const node = enhancedMap.get(id);
+    const chosen = canonNextUp.size > 0 ? canonNextUp : sideNextUp;
+    chosen.forEach((key) => {
+      nextUpIds.add(key);
+      const node = enhancedMap.get(key);
       if (node) {
         node.isNextUp = true;
       }

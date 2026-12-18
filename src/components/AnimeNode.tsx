@@ -20,7 +20,8 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
 
   const isAnime = data.suiteMode ? data.suiteMode === 'anime' : true;
   const isCompleted = isAnime && data.watchStatus === 'COMPLETED';
-  const isCurrent = isAnime && data.watchStatus === 'CURRENT';
+  const isCurrent = isAnime && (data.watchStatus === 'CURRENT' || data.watchStatus === 'REPEATING');
+  const isRepeating = isAnime && data.watchStatus === 'REPEATING';
   const isPlanning = isAnime && data.watchStatus === 'PLANNING';
   const isNextUp = isAnime && Boolean(data.isNextUp);
 
@@ -41,8 +42,8 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
         ? 'Next Up'
         : isCurrent
         ? typeof data.userProgress === 'number'
-          ? `Watching (${data.userProgress}/${data.episodes || '?'})`
-          : 'Watching'
+          ? `${isRepeating ? 'Rewatching' : 'Watching'} (${data.userProgress}/${data.episodes || '?'})`
+          : isRepeating ? 'Rewatching' : 'Watching'
         : isPlanning
         ? 'Planning'
         : isCompleted
@@ -56,8 +57,8 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
         {data.seasonYear && <span className="text-zinc-400">({data.seasonYear})</span>}
         {data.averageScore && (
           <>
-            <span className="text-zinc-400 dark:text-zinc-600">•</span>
-            <span className="inline-flex items-center gap-0.5 text-amber-400 font-semibold font-mono">
+            <span className="text-zinc-600">•</span>
+            <span className="inline-flex items-center gap-0.5 text-amber-400 font-semibold font-sans tabular-nums">
               <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
               {(data.averageScore / 10).toFixed(1)}
             </span>
@@ -65,7 +66,7 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
         )}
         {statusLabel && (
           <>
-            <span className="text-zinc-400 dark:text-zinc-600">•</span>
+            <span className="text-zinc-600">•</span>
             <span>{statusLabel}</span>
           </>
         )}
@@ -75,31 +76,31 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
     return (
       <Tooltip content={posterTooltip} side="top" delayMs={200} wrapperClassName="block">
         <div
-          className={`relative group w-[80px] h-[120px] rounded-lg overflow-hidden transition-all duration-300 ease-out animate-in fade-in-0 duration-200
-            bg-zinc-100 dark:bg-zinc-900 border select-none cursor-pointer
+          className={`relative group w-[80px] h-[120px] rounded-lg overflow-hidden transition-all duration-200 ease-out
+            bg-zinc-900 border select-none cursor-pointer
             ${
               selected || data.isDirectHover || data.isInPath
                 ? 'opacity-100'
                 : data.isDimmed
-                ? 'opacity-25 hover:opacity-90'
+                ? 'opacity-25 grayscale-[65%] hover:opacity-90 hover:grayscale-0'
                 : 'opacity-100'
             }
             ${
               selected
-                ? 'border-zinc-950 dark:border-white ring-2 ring-zinc-950/20 dark:ring-white/40 shadow-xl scale-[1.03]'
+                ? 'border-white ring-2 ring-white/40 shadow-xl scale-[1.03]'
                 : data.isSearchedRoot
-                ? 'border-zinc-300 dark:border-white ring-2 ring-zinc-400/30 dark:ring-white/25 shadow-[0_0_20px_rgba(0,0,0,0.12),0_0_8px_rgba(0,0,0,0.08)] dark:shadow-[0_0_24px_rgba(255,255,255,0.22),0_0_8px_rgba(255,255,255,0.14)]'
+                ? 'border-white ring-2 ring-white/25 shadow-[0_0_24px_rgba(255,255,255,0.22),0_0_8px_rgba(255,255,255,0.14)]'
                 : data.isDirectHover
-                ? 'border-zinc-400 dark:border-zinc-400 shadow-md -translate-y-0.5'
+                ? 'border-zinc-400 shadow-md -translate-y-0.5'
                 : isNextUp
-                ? 'border-[#7c3aed] dark:border-[#c4b5fd]/80 ring-2 ring-[#7c3aed]/25 dark:ring-[#c4b5fd]/40 shadow-[0_4px_16px_rgba(124,58,237,0.3)]'
+                ? 'border-[#c4b5fd]/80 ring-2 ring-[#c4b5fd]/40 shadow-[0_4px_16px_rgba(124,58,237,0.3)]'
                 : isCurrent
-                ? 'border-[#d97706] dark:border-[#fde68a]/80 ring-1 ring-[#d97706]/30 shadow-[0_4px_16px_rgba(217,119,6,0.2)]'
+                ? 'border-[#fde68a]/80 ring-1 ring-[#d97706]/30 shadow-[0_4px_16px_rgba(217,119,6,0.2)]'
                 : isPlanning
-                ? 'border-[#0284c7] dark:border-[#bae6fd]/60'
+                ? 'border-[#bae6fd]/60'
                 : isCompleted
-                ? 'border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#09090b]/80'
-                : 'border-zinc-200/90 dark:border-zinc-800/80 hover:border-zinc-400 dark:hover:border-zinc-600 shadow-xs hover:shadow-md'
+                ? 'border-zinc-800/80 bg-[#09090b]/80'
+                : 'border-zinc-800/80 hover:border-zinc-600 shadow-xs hover:shadow-md'
             }
           `}
         >
@@ -107,13 +108,48 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
             type="target"
             position={Position.Left}
             isConnectable={false}
-            className="w-1.5! h-1.5! bg-zinc-400! dark:bg-zinc-600! border-0! pointer-events-none!"
+            className="w-1.5! h-1.5! bg-zinc-600! border-0! pointer-events-none!"
           />
           <Handle
             type="source"
             position={Position.Right}
             isConnectable={false}
-            className="w-1.5! h-1.5! bg-zinc-400! dark:bg-zinc-600! border-0! pointer-events-none!"
+            className="w-1.5! h-1.5! bg-zinc-600! border-0! pointer-events-none!"
+          />
+          <Handle
+            id="right-target"
+            type="target"
+            position={Position.Right}
+            isConnectable={false}
+            className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+          />
+          <Handle
+            id="top-target"
+            type="target"
+            position={Position.Top}
+            isConnectable={false}
+            className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+          />
+          <Handle
+            id="top-source"
+            type="source"
+            position={Position.Top}
+            isConnectable={false}
+            className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+          />
+          <Handle
+            id="bottom-target"
+            type="target"
+            position={Position.Bottom}
+            isConnectable={false}
+            className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+          />
+          <Handle
+            id="bottom-source"
+            type="source"
+            position={Position.Bottom}
+            isConnectable={false}
+            className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
           />
 
           {data.coverImage?.large || data.coverImage?.medium ? (
@@ -122,9 +158,10 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
               alt={displayTitle}
               className="w-full h-full object-cover pointer-events-none"
               loading="lazy"
+              decoding="async"
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-1.5 text-center text-zinc-400 dark:text-zinc-600 text-[9px] font-mono leading-tight">
+            <div className="w-full h-full flex flex-col items-center justify-center p-1.5 text-center text-zinc-600 text-[9px] font-sans leading-tight">
               {displayTitle}
             </div>
           )}
@@ -139,13 +176,13 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
 
           {isNextUp && (
             <div className="absolute top-1.5 right-1.5 flex items-center justify-center pointer-events-none">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#8b5cf6] dark:bg-[#c4b5fd] shadow-[0_0_8px_rgba(139,92,246,0.8)] ring-1.5 ring-white dark:ring-zinc-950" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#c4b5fd] shadow-[0_0_8px_rgba(139,92,246,0.8)] ring-1.5 ring-zinc-950" />
             </div>
           )}
 
           {isCurrent && (
             <div className="absolute top-1.5 right-1.5 flex items-center justify-center pointer-events-none">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b] dark:bg-[#fde68a] shadow-[0_0_8px_rgba(245,158,11,0.8)] ring-1.5 ring-white dark:ring-zinc-950" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#fde68a] shadow-[0_0_8px_rgba(245,158,11,0.8)] ring-1.5 ring-zinc-950" />
             </div>
           )}
         </div>
@@ -155,31 +192,31 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
 
   return (
     <div
-      className={`relative group flex items-center w-67 h-22.5 rounded-xl px-3 py-2.5 transition-all duration-300 ease-out animate-in fade-in-0 duration-200
-        bg-white dark:bg-[#09090b]/90 backdrop-blur-md border text-zinc-900 dark:text-zinc-100 shadow-[0_2px_8px_rgba(0,0,0,0.04),0_1px_2px_rgba(0,0,0,0.02)] hover:shadow-[0_8px_20px_rgba(0,0,0,0.06)] dark:shadow-xl select-none cursor-pointer
+      className={`relative group flex items-center w-67 h-22.5 rounded-xl px-3 py-2.5 transition-all duration-200 ease-out
+        bg-[#09090b]/90 backdrop-blur-md border text-zinc-100 shadow-xl select-none cursor-pointer
         ${
           selected || data.isDirectHover || data.isInPath
             ? 'opacity-100'
             : data.isDimmed
-            ? 'opacity-25 hover:opacity-90'
+            ? 'opacity-25 grayscale-[65%] hover:opacity-90 hover:grayscale-0'
             : 'opacity-100'
         }
         ${
           selected
-            ? 'border-zinc-950 dark:border-white ring-2 ring-zinc-950/20 dark:ring-white/40 shadow-lg'
+            ? 'border-white ring-2 ring-white/40 shadow-lg'
             : data.isSearchedRoot
-            ? 'border-zinc-400 dark:border-white ring-2 ring-zinc-400/25 dark:ring-white/20 shadow-[0_0_20px_rgba(0,0,0,0.12),0_0_8px_rgba(0,0,0,0.08)] dark:shadow-[0_0_25px_rgba(255,255,255,0.22),0_0_10px_rgba(255,255,255,0.12)]'
+            ? 'border-white ring-2 ring-white/20 shadow-[0_0_25px_rgba(255,255,255,0.22),0_0_10px_rgba(255,255,255,0.12)]'
             : data.isDirectHover
-            ? 'border-zinc-400 dark:border-zinc-400 shadow-md -translate-y-0.5'
+            ? 'border-zinc-400 shadow-md -translate-y-0.5'
             : isNextUp
-            ? 'border-[#7c3aed] dark:border-[#c4b5fd]/70 ring-2 ring-[#7c3aed]/15 dark:ring-[#c4b5fd]/30 shadow-[0_4px_16px_-2px_rgba(124,58,237,0.2)] dark:shadow-[0_0_20px_-4px_rgba(196,181,253,0.3)]'
+            ? 'border-[#c4b5fd]/70 ring-2 ring-[#c4b5fd]/30 shadow-[0_0_20px_-4px_rgba(196,181,253,0.3)]'
             : isCurrent
-            ? 'border-[#d97706] dark:border-[#fde68a]/70 ring-1 ring-[#d97706]/20 shadow-[0_4px_16px_-2px_rgba(217,119,6,0.15)] dark:shadow-[0_0_15px_-4px_rgba(253,230,138,0.14)]'
+            ? 'border-[#fde68a]/70 ring-1 ring-[#d97706]/20 shadow-[0_0_15px_-4px_rgba(253,230,138,0.14)]'
             : isPlanning
-            ? 'border-[#0284c7] dark:border-[#bae6fd]/50 shadow-[0_4px_16px_-2px_rgba(2,132,199,0.15)] dark:shadow-none'
+            ? 'border-[#bae6fd]/50'
             : isCompleted
-            ? 'border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#09090b]/80'
-            : 'border-zinc-200/90 dark:border-zinc-800/80 hover:border-zinc-400 dark:hover:border-zinc-600'
+            ? 'border-zinc-800/80 bg-[#09090b]/80'
+            : 'border-zinc-800/80 hover:border-zinc-600'
         }
       `}
     >
@@ -187,25 +224,61 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
         type="target"
         position={Position.Left}
         isConnectable={false}
-        className="w-1.5! h-1.5! bg-zinc-400! dark:bg-zinc-600! border-0! pointer-events-none!"
+        className="w-1.5! h-1.5! bg-zinc-600! border-0! pointer-events-none!"
       />
       <Handle
         type="source"
         position={Position.Right}
         isConnectable={false}
-        className="w-1.5! h-1.5! bg-zinc-400! dark:bg-zinc-600! border-0! pointer-events-none!"
+        className="w-1.5! h-1.5! bg-zinc-600! border-0! pointer-events-none!"
+      />
+      <Handle
+        id="right-target"
+        type="target"
+        position={Position.Right}
+        isConnectable={false}
+        className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+      />
+      <Handle
+        id="top-target"
+        type="target"
+        position={Position.Top}
+        isConnectable={false}
+        className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+      />
+      <Handle
+        id="top-source"
+        type="source"
+        position={Position.Top}
+        isConnectable={false}
+        className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+      />
+      <Handle
+        id="bottom-target"
+        type="target"
+        position={Position.Bottom}
+        isConnectable={false}
+        className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
+      />
+      <Handle
+        id="bottom-source"
+        type="source"
+        position={Position.Bottom}
+        isConnectable={false}
+        className="w-1.5! h-1.5! bg-transparent! border-0! opacity-0! pointer-events-none!"
       />
 
-      <div className="relative shrink-0 w-11 h-15 rounded-lg overflow-hidden bg-zinc-100 dark:bg-zinc-900 mr-3 border border-black/[0.06] dark:border-white/5">
+      <div className="relative shrink-0 w-11 h-15 rounded-lg overflow-hidden bg-zinc-900 mr-3 border border-white/5">
         {data.coverImage?.medium || data.coverImage?.large ? (
           <img
             src={data.coverImage.medium || data.coverImage.large}
             alt=""
             className="w-full h-full object-cover"
             loading="lazy"
+            decoding="async"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-zinc-400 dark:text-zinc-600 text-[8px] font-mono">
+          <div className="w-full h-full flex items-center justify-center text-zinc-600 text-[8px] font-sans">
             —
           </div>
         )}
@@ -218,16 +291,16 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
       </div>
 
       <div className="flex-1 min-w-0 flex flex-col justify-between h-full py-0.5">
-        <div className="flex items-center gap-1.5 font-mono text-[10px] sm:text-[10.5px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400 leading-none">
-          <span className="font-semibold text-zinc-900 dark:text-zinc-300">
+        <div className="flex items-center gap-1.5 font-sans tabular-nums text-[10px] sm:text-[10.5px] uppercase tracking-wider text-zinc-400 leading-none">
+          <span className="font-semibold text-zinc-300">
             {formattedFormat}
           </span>
-          <span className="text-zinc-400 dark:text-zinc-600">•</span>
-          <span className="text-zinc-600 dark:text-zinc-400">
+          <span className="text-zinc-600">•</span>
+          <span className="text-zinc-400">
             {episodesText}
           </span>
           {data.averageScore && (
-            <span className="text-zinc-800 dark:text-zinc-300 ml-auto font-mono font-medium inline-flex items-center gap-0.5">
+            <span className="text-zinc-300 ml-auto font-sans tabular-nums font-medium inline-flex items-center gap-0.5">
               <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400 shrink-0" />
               {(data.averageScore / 10).toFixed(1)}
             </span>
@@ -236,56 +309,56 @@ export const AnimeNode = memo(({ id, data, selected }: AnimeNodeProps) => {
 
         <div className="min-w-0 my-0.5">
           <Tooltip content={displayTitle} side="top" delayMs={250} wrapperClassName="min-w-0 max-w-full">
-            <h4 className="font-heading text-[12.5px] sm:text-[13px] font-semibold tracking-tight truncate leading-tight text-zinc-950 dark:text-zinc-100 group-hover:text-black dark:group-hover:text-white transition-colors">
+            <h4 className="font-heading text-[12.5px] sm:text-[13px] font-semibold tracking-tight truncate leading-tight text-zinc-100 group-hover:text-white transition-colors">
               {displayTitle}
             </h4>
           </Tooltip>
         </div>
 
-        <div className="flex items-center justify-between text-[10px] sm:text-[10.5px] font-mono pt-1 border-t border-zinc-100 dark:border-white/5 leading-none">
-          <div className="flex items-center gap-1.5 uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+        <div className="flex items-center justify-between text-[10px] sm:text-[10.5px] font-sans tabular-nums pt-1 border-t border-white/5 leading-none">
+          <div className="flex items-center gap-1.5 uppercase tracking-wider text-zinc-300">
             {isAnime ? (
               isNextUp ? (
-                <span className="flex items-center gap-1 font-semibold text-[#6d28d9] dark:text-[#c4b5fd]">
-                  <span className="w-2 h-2 rounded-full bg-[#8b5cf6] dark:bg-[#c4b5fd]" />
+                <span className="flex items-center gap-1 font-semibold text-[#c4b5fd]">
+                  <span className="w-2 h-2 rounded-full bg-[#c4b5fd]" />
                   Next Up
                 </span>
               ) : isCurrent ? (
-                <span className="flex items-center gap-1 font-medium text-amber-950 dark:text-zinc-200">
-                  <span className="w-2 h-2 rounded-full bg-[#f59e0b] dark:bg-[#fde68a]" />
-                  Watching
+                <span className="flex items-center gap-1 font-medium text-zinc-200">
+                  <span className="w-2 h-2 rounded-full bg-[#fde68a]" />
+                  {isRepeating ? 'Rewatching' : 'Watching'}
                   {typeof data.userProgress === 'number' && (
-                    <span className="text-zinc-600 dark:text-zinc-400 font-mono text-[9.5px] font-normal lowercase">
+                    <span className="text-zinc-400 font-sans tabular-nums text-[9.5px] font-normal lowercase">
                       ({data.userProgress}/{data.episodes || '?'})
                     </span>
                   )}
                 </span>
               ) : isPlanning ? (
-                <span className="flex items-center gap-1 font-medium text-sky-950 dark:text-zinc-300">
-                  <span className="w-2 h-2 rounded-full bg-[#0284c7] dark:bg-[#bae6fd]" />
+                <span className="flex items-center gap-1 font-medium text-zinc-300">
+                  <span className="w-2 h-2 rounded-full bg-[#bae6fd]" />
                   Planning
                 </span>
               ) : isCompleted ? (
-                <span className="flex items-center gap-1 font-medium text-emerald-950 dark:text-zinc-300">
-                  <span className="w-2 h-2 rounded-full bg-[#059669] dark:bg-[#a7f3d0]" />
+                <span className="flex items-center gap-1 font-medium text-zinc-300">
+                  <span className="w-2 h-2 rounded-full bg-[#a7f3d0]" />
                   Completed
                 </span>
               ) : (
-                <span className="text-zinc-500 dark:text-zinc-500 font-medium">Unwatched</span>
+                <span className="text-zinc-500 font-medium">Unwatched</span>
               )
             ) : data.genres && data.genres.length > 0 ? (
-              <span className="text-zinc-500 dark:text-zinc-400 font-mono truncate max-w-[130px]">
+              <span className="text-zinc-400 font-sans truncate max-w-[130px]">
                 {data.genres[0]}
               </span>
             ) : (
-              <span className="text-zinc-400 dark:text-zinc-600 font-mono">
+              <span className="text-zinc-600 font-sans">
                 {data.format === 'MOVIE' ? 'Movie' : 'Series'}
               </span>
             )}
           </div>
 
           {data.seasonYear && (
-            <span className="text-zinc-400 dark:text-zinc-500 font-mono">
+            <span className="text-zinc-500 font-sans tabular-nums">
               {data.seasonYear}
             </span>
           )}
