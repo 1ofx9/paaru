@@ -2,30 +2,25 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Paaru</title>
 
-    <!-- Security: Content Security Policy & Origin Hardening -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://graphql.anilist.co https://api.themoviedb.org https://fonts.googleapis.com https://fonts.gstatic.com ws: http:; img-src 'self' data: blob: https://*.anilist.co https://*.tmdb.org https://image.tmdb.org https://*.themoviedb.org; frame-src https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https://graphql.anilist.co https://api.themoviedb.org https://fonts.googleapis.com https://fonts.gstatic.com ws: http:; img-src 'self' data: blob: https://*.anilist.co https://*.tmdb.org https://image.tmdb.org https://*.themoviedb.org; frame-src https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self';" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    
-    <!-- Meta & SEO -->
-    <meta name="description" content="Interactive visual media timelines and watch orders for Anime, Movies, and TV Shows." />
+
+    <meta name="description" content="Watch orders and visual maps for anime, movies, and series." />
     <meta name="theme-color" content="#09090b" />
     <meta name="color-scheme" content="dark" />
-    
-    <!-- PWA & Mobile Web App -->
+
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
-    <!-- Favicon & Icons -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 
-    <!-- Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
   </head>
   <body class="bg-black text-zinc-100 antialiased font-sans selection:bg-zinc-800 selection:text-white">
     <div id="root"></div>

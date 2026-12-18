@@ -1,25 +1,38 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+function hardenProdCspPlugin(): Plugin {
+  return {
+    name: 'harden-prod-csp',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace(' ws: http:;', ';');
+    },
+  };
+}
+
+const basePath = process.env.VITE_BASE_PATH ?? '/paaru/';
+
 export default defineConfig({
-  base: '/paaru/',
+  base: basePath,
   plugins: [
     react(),
     tailwindcss(),
+    hardenProdCspPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
         name: 'Paaru',
         short_name: 'Paaru',
-        description: 'Interactive visual media timelines and watch orders for Anime, Movies, and TV Shows.',
+        description: 'Watch orders and visual maps for anime, movies, and series.',
         theme_color: '#09090b',
         background_color: '#09090b',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/paaru/',
+        start_url: basePath,
         icons: [
           {
             src: 'pwa-192x192.png',
@@ -51,6 +64,34 @@ export default defineConfig({
               expiration: {
                 maxEntries: 30,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/image\.tmdb\.org\/t\/p\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tmdb-posters',
+              expiration: {
+                maxEntries: 200,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/[^/]+\.anilist\.co\/file\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'anilist-media',
+              expiration: {
+                maxEntries: 200,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {
                 statuses: [0, 200],
