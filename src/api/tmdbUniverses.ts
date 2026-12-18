@@ -3,6 +3,7 @@ export interface UniverseQuery {
   type: 'tv' | 'movie';
   relation: 'PREQUEL' | 'SEQUEL' | 'SPIN_OFF' | 'SIDE_STORY';
   year?: number;
+  tmdbId?: number;
   anchorTitle?: string;
 }
 
@@ -141,10 +142,23 @@ export const UNIVERSE_BRANDS: UniverseBrand[] = [
   },
 ];
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesTriggerPhrase(normalizedTitle: string, trigger: string): boolean {
+  const normTrigger = trigger.toLowerCase().trim();
+  if (!normTrigger) return false;
+  if (normalizedTitle === normTrigger) return true;
+  const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(normTrigger)}(?:$|[^a-z0-9])`, 'i');
+  return pattern.test(normalizedTitle);
+}
+
 export function findUniverseForTitle(title: string): UniverseBrand | null {
   const norm = title.toLowerCase().trim();
+  if (!norm) return null;
   for (const brand of UNIVERSE_BRANDS) {
-    if (brand.triggers.some((trigger) => norm.includes(trigger) || trigger.includes(norm))) {
+    if (brand.triggers.some((trigger) => matchesTriggerPhrase(norm, trigger))) {
       return brand;
     }
   }

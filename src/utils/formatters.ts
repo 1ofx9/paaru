@@ -41,6 +41,28 @@ export function formatEpisodeCount(episodes?: number | null, status?: string | n
   }
 }
 
+export function safeExternalUrl(
+  rawUrl?: string | null,
+  allowedHosts?: string[]
+): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return null;
+    if (allowedHosts && allowedHosts.length > 0) {
+      const host = parsed.hostname.toLowerCase();
+      const matches = allowedHosts.some((allowed) => {
+        const target = allowed.toLowerCase();
+        return host === target || host.endsWith(`.${target}`);
+      });
+      if (!matches) return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function formatSynopsis(raw?: string | null): string {
   if (!raw) return 'No synopsis available.';
 

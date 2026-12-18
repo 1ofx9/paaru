@@ -2,15 +2,20 @@ import { fetchAniListMediaBatch } from './anilist';
 import type { AniListMedia, RelationType } from '../types/anime';
 
 export interface RawEdge {
-  source: number;
-  target: number;
+  source: string;
+  target: string;
   type: RelationType;
 }
 
 export interface CrawlResult {
-  mediaMap: Map<number, AniListMedia>;
+  mediaMap: Map<string, AniListMedia>;
   rawEdges: RawEdge[];
   rootId: number;
+  rootNodeKey: string;
+}
+
+export function makeAniListNodeKey(id: number): string {
+  return `anilist:${id}`;
 }
 
 const ALLOWED_RELATIONS: RelationType[] = [
@@ -24,34 +29,14 @@ const ALLOWED_RELATIONS: RelationType[] = [
 
 const DISALLOWED_FORMATS = ['MUSIC', 'MANGA', 'NOVEL', 'ONE_SHOT'];
 
-export type CrawlProgressCallback = (
-  loaded: number,
-  totalQueued: number,
-  currentTitle?: string,
-  mediaMap?: Map<number, AniListMedia>,
-  rawEdges?: RawEdge[],
-  rateLimitSeconds?: number | null
-) => void;
+const STOPWORDS = new Set([
+  'the', 'and', 'part', 'season', 'movie', 'special', 'ova', 'ona',
+  'series', 'first', 'second', 'final', 'act', 'chapter', 'film', 'edition', 'stage',
+]);
 
-export async function crawlTimeline(
-  rootMediaId: number,
-  onProgress?: CrawlProgressCallback,
-  maxNodes = 60,
-  signal?: AbortSignal
-): Promise<CrawlResult> {
-  const visited = new Set<number>();
-  const queuedSet = new Set<number>([rootMediaId]);
-  const queue: number[] = [rootMediaId];
-  const mediaMap = new Map<number, AniListMedia>();
-  const rawEdges: RawEdge[] = [];
-  const edgeSet = new Set<string>();
-
+export function createUniverseMatcher() {
   const universePhrases = new Set<string>();
   const universeTokens = new Set<string>();
-  const STOPWORDS = new Set([
-    'the', 'and', 'part', 'season', 'movie', 'special', 'ova', 'ona',
-    'series', 'first', 'second', 'final', 'act', 'chapter', 'film', 'edition', 'stage'
-  ]);
 
   function extractTokens(mediaTitle?: { english?: string; romaji?: string; native?: string }) {
     if (!mediaTitle) return;
@@ -79,8 +64,62 @@ export async function crawlTimeline(
     return false;
   }
 
-  function addEdge(source: number, target: number, type: RelationType) {
-    if (source === target) return;
+  return { extractTokens, belongsToUniverse };
+}
+
+export function shouldFollowAnimeRelation(options: {
+  relType: RelationType;
+  isRootNode: boolean;
+  isSourceCrossover: boolean;
+  targetTitle?: { english?: string; romaji?: string; native?: string };
+  belongsToUniverse: (t?: { english?: string; romaji?: string; native?: string }) => boolean;
+}): boolean {
+  const { relType, isRootNode, isSourceCrossover, targetTitle, belongsToUniverse } = options;
+
+  if (relType === 'PARENT' && !isRootNode) return false;
+  if (isSourceCrossover) return false;
+
+  if (relType === 'SEQUEL' || relType === 'PREQUEL' || relType === 'SIDE_STORY') {
+    return true;
+  }
+
+  if (isRootNode) {
+    return true;
+  }
+
+  return belongsToUniverse(targetTitle);
+}
+
+export type CrawlProgressCallback = (
+  loaded: number,
+  totalQueued: number,
+  currentTitle?: string,
+  mediaMap?: Map<string, AniListMedia>,
+  rawEdges?: RawEdge[],
+  rateLimitSeconds?: number | null
+) => void;
+
+export async function crawlTimeline(
+  rootMediaId: number,
+  onProgress?: CrawlProgressCallback,
+  maxNodes = 60,
+  signal?: AbortSignal
+): Promise<CrawlResult> {
+  const visited = new Set<number>();
+  const queuedCanonSet = new Set<number>([rootMediaId]);
+  const queuedSideSet = new Set<number>();
+  const canonQueue: number[] = [rootMediaId];
+  const sideQueue: number[] = [];
+  const mediaMap = new Map<string, AniListMedia>();
+  const rawEdges: RawEdge[] = [];
+  const edgeSet = new Set<string>();
+
+  const { extractTokens, belongsToUniverse } = createUniverseMatcher();
+
+  function addEdge(sourceId: number, targetId: number, type: RelationType) {
+    if (sourceId === targetId) return;
+    const source = makeAniListNodeKey(sourceId);
+    const target = makeAniListNodeKey(targetId);
     const key = `${source}->${target}`;
     if (!edgeSet.has(key)) {
       edgeSet.add(key);
@@ -88,14 +127,33 @@ export async function crawlTimeline(
     }
   }
 
-  const BATCH_SIZE = 15;
+  function enqueueTarget(targetId: number, isCanon: boolean) {
+    if (visited.has(targetId) || queuedCanonSet.has(targetId)) return;
 
-  while (queue.length > 0 && visited.size < maxNodes) {
+    if (isCanon) {
+      queuedCanonSet.add(targetId);
+      canonQueue.push(targetId);
+      return;
+    }
+
+    if (!queuedSideSet.has(targetId) && visited.size + canonQueue.length + sideQueue.length < maxNodes) {
+      queuedSideSet.add(targetId);
+      sideQueue.push(targetId);
+    }
+  }
+
+  const BATCH_SIZE = 25;
+
+  while ((canonQueue.length > 0 || sideQueue.length > 0) && visited.size < maxNodes) {
     if (signal?.aborted) break;
 
     const batchIds: number[] = [];
-    while (queue.length > 0 && batchIds.length < BATCH_SIZE && visited.size + batchIds.length < maxNodes) {
-      const id = queue.shift()!;
+    while (
+      (canonQueue.length > 0 || sideQueue.length > 0) &&
+      batchIds.length < BATCH_SIZE &&
+      visited.size + batchIds.length < maxNodes
+    ) {
+      const id = canonQueue.length > 0 ? canonQueue.shift()! : sideQueue.shift()!;
       if (!visited.has(id)) {
         visited.add(id);
         batchIds.push(id);
@@ -108,7 +166,7 @@ export async function crawlTimeline(
       const mediaList = await fetchAniListMediaBatch(batchIds, false, signal, (sec) => {
         onProgress?.(
           visited.size,
-          queue.length + visited.size,
+          canonQueue.length + sideQueue.length + visited.size,
           undefined,
           new Map(mediaMap),
           [...rawEdges],
@@ -118,7 +176,8 @@ export async function crawlTimeline(
       if (signal?.aborted) break;
 
       for (const media of mediaList) {
-        mediaMap.set(media.id, media);
+        const nodeKey = makeAniListNodeKey(media.id);
+        mediaMap.set(nodeKey, { ...media, nodeKey });
 
         if (media.id === rootMediaId) {
           extractTokens(media.title);
@@ -138,23 +197,29 @@ export async function crawlTimeline(
             if (!ALLOWED_RELATIONS.includes(relType)) continue;
             if (target.format && DISALLOWED_FORMATS.includes(target.format)) continue;
 
-            // Block crossover universe leaks: do not follow PARENT on non-root, and do not crawl out of crossover nodes
-            if (relType === 'PARENT' && media.id !== rootMediaId) continue;
-            if (isMediaCrossover) continue;
-
-            // Block unrelated anime from entering the universe graph
-            if (!belongsToUniverse(target.title)) {
+            if (
+              !shouldFollowAnimeRelation({
+                relType,
+                isRootNode: media.id === rootMediaId,
+                isSourceCrossover: isMediaCrossover,
+                targetTitle: target.title,
+                belongsToUniverse,
+              })
+            ) {
               continue;
             }
+
+            let isCanonTarget = false;
 
             if (relType === 'SEQUEL') {
               const isMediaMovie = media.format === 'MOVIE';
               const isTargetMovie = target.format === 'MOVIE';
               if (isMediaMovie && isTargetMovie) {
-                // Standalone theatrical movies are side stories, not strict narrative sequential dependencies
                 addEdge(media.id, target.id, 'SIDE_STORY');
               } else {
                 addEdge(media.id, target.id, 'SEQUEL');
+                extractTokens(target.title);
+                isCanonTarget = true;
               }
             } else if (relType === 'PREQUEL') {
               const isMediaMovie = media.format === 'MOVIE';
@@ -162,13 +227,10 @@ export async function crawlTimeline(
               if (isMediaMovie && isTargetMovie) {
                 addEdge(target.id, media.id, 'SIDE_STORY');
               } else {
-                const mYear = media.seasonYear || (media as any).startDate?.year;
-                const tYear = target.seasonYear || (target as any).startDate?.year;
-                if (mYear && tYear && tYear > mYear + 1) {
-                  addEdge(media.id, target.id, 'SIDE_STORY');
-                } else {
-                  addEdge(target.id, media.id, 'SEQUEL');
-                }
+                // Keep semantic PREQUEL type; source is always the chronological prequel
+                addEdge(target.id, media.id, 'PREQUEL');
+                extractTokens(target.title);
+                isCanonTarget = true;
               }
             } else if (relType === 'PARENT') {
               addEdge(target.id, media.id, 'SIDE_STORY');
@@ -182,10 +244,7 @@ export async function crawlTimeline(
               }
             }
 
-            if (!visited.has(target.id) && !queuedSet.has(target.id) && queuedSet.size < maxNodes) {
-              queuedSet.add(target.id);
-              queue.push(target.id);
-            }
+            enqueueTarget(target.id, isCanonTarget);
           }
         }
       }
@@ -197,14 +256,14 @@ export async function crawlTimeline(
 
       onProgress?.(
         visited.size,
-        queue.length + visited.size,
+        canonQueue.length + sideQueue.length + visited.size,
         title,
         new Map(mediaMap),
         [...rawEdges],
         null
       );
-    } catch (err: any) {
-      if (err?.name === 'AbortError' || signal?.aborted) {
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError' || signal?.aborted) {
         break;
       }
       console.warn('Failed to fetch batch in crawler:', err);
@@ -222,5 +281,6 @@ export async function crawlTimeline(
     mediaMap,
     rawEdges,
     rootId: rootMediaId,
+    rootNodeKey: makeAniListNodeKey(rootMediaId),
   };
 }
